@@ -5,7 +5,8 @@
 // paydays and bills land on different days, the pot dips and recovers; the
 // money needed now is whatever keeps it from ever going below zero over the
 // next year. A payday on a bill's due date counts first (pay usually lands
-// first).
+// first). Pay set for a particular payday is used, so a known low week is
+// planned for.
 
 import 'budget_engine.dart';
 import 'debts.dart';
@@ -80,9 +81,13 @@ List<PotEvent> potEvents(AppData data, DateTime from, {int days = potHorizonDays
   final share = weeklyBillsPence(bills) * (profile.frequency.days ~/ 7);
   final events = <PotEvent>[];
 
+  // Each payday puts in its share of the bills, or all of that pay if it's
+  // a low week and the pay doesn't stretch that far.
   var pay = periodFor(profile, start).nextPayday;
   while (pay.isBefore(end)) {
-    events.add(PotEvent(pay, PotEventKind.payday, 'Payday', share));
+    final pence = payForPeriod(data, pay);
+    final low = pence < share;
+    events.add(PotEvent(pay, PotEventKind.payday, low ? 'Payday (low pay)' : 'Payday', low ? (pence < 0 ? 0 : pence) : share));
     pay = addDays(pay, profile.frequency.days);
   }
 

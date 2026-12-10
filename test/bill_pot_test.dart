@@ -57,6 +57,21 @@ void main() {
     expect(jan1.first.event.kind, PotEventKind.payday);
   });
 
+  test('a known low-pay week is planned for in advance', () {
+    // Fri 26 Mar only £100 comes in, less than the £243.61 bill share, so the
+    // pot needs £143.61 more today to still get through 1 April.
+    final low = AppData(profile: data.profile, bills: data.bills, payOverrides: {'2027-03-26': 10000});
+    expect(requiredBillPot(low, today), 59431 + 14361);
+    final step = potPlan(low, today, 0).steps.firstWhere((s) => s.event.date == DateTime(2027, 3, 26));
+    expect(step.event.label, 'Payday (low pay)');
+    expect(step.event.changePence, 10000);
+  });
+
+  test('a bigger pay week does not change the bill share', () {
+    final high = AppData(profile: data.profile, bills: data.bills, payOverrides: {'2027-03-26': 90000});
+    expect(requiredBillPot(high, today), 59431);
+  });
+
   test('catching up when the pot starts short', () {
     expect(catchUpPerPayday(data, today, 10000), 7006);
     // The phone bill is due before payday, so starting with nothing can't work.

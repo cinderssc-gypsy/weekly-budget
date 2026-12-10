@@ -8,6 +8,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'pay_calculator_screen.dart';
+import 'paydays_screen.dart';
 import 'setup_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -106,6 +107,16 @@ class SettingsScreen extends StatelessWidget {
                   _row('Usual pay', formatPence(p.usualPayPence)),
                   _row('Saving', '${formatPence(p.weeklySavingsPence)} a week'),
                   const SizedBox(height: 12),
+                  ChunkyButton(
+                    label: 'Paydays',
+                    icon: Icons.calendar_month_rounded,
+                    color: AppColors.white,
+                    textColor: AppColors.ink,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const PaydaysScreen()),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   ChunkyButton(
                     label: 'Pay calculator',
                     icon: Icons.calculate_rounded,

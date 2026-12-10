@@ -13,6 +13,7 @@ import 'afford_screen.dart';
 import 'balance_screen.dart';
 import 'bill_sheet.dart';
 import 'pay_calculator_screen.dart';
+import 'paydays_screen.dart';
 import 'quick_add_screen.dart';
 import 'settings_screen.dart';
 
@@ -142,6 +143,32 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
         ],
+        const SizedBox(height: 10),
+        ChunkyCard(
+          color: AppColors.mint,
+          radius: 16,
+          shadow: 0,
+          padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PaydaysScreen())),
+          semanticLabel: 'Paydays: plan what each payday will be',
+          child: Row(
+            children: [
+              const Icon(Icons.calendar_month_rounded, color: AppColors.ink),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Next payday ${formatDay(s.period.nextPayday)}', style: body(15, weight: FontWeight.w800)),
+                    Text('${formatPence(payForPeriod(state.data, s.period.nextPayday))} · tap to change any payday',
+                        style: body(13, color: AppColors.quiet, weight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.ink),
+            ],
+          ),
+        ),
         const SizedBox(height: 10),
         SectionHeader('Bills before payday', action: 'All bills', onAction: onShowBills),
         const SizedBox(height: 4),

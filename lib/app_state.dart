@@ -53,12 +53,15 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
-  void setPayForCurrentPeriod(int pence) {
-    final start = summary().period.start;
+  void setPayForCurrentPeriod(int pence) => setPayForPayday(summary().period.start, pence);
+
+  /// Pay for one particular payday (past or future). The usual amount clears it.
+  void setPayForPayday(DateTime payday, int pence) {
+    final key = dateKey(payday);
     if (pence == profile.usualPayPence) {
-      data.payOverrides.remove(dateKey(start));
+      data.payOverrides.remove(key);
     } else {
-      data.payOverrides[dateKey(start)] = pence;
+      data.payOverrides[key] = pence;
     }
     _changed();
   }

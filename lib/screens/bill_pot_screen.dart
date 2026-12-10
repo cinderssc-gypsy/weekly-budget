@@ -192,7 +192,7 @@ class _StepRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(e.kind == PotEventKind.payday ? 'Payday' : e.label,
+                Text(e.label,
                     style: body(14, weight: FontWeight.w800), overflow: TextOverflow.ellipsis),
                 Text('${formatDay(e.date)} · $tag', style: body(12, color: AppColors.quiet, weight: FontWeight.w600)),
               ],

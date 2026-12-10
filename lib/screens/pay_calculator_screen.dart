@@ -13,7 +13,10 @@ import '../widgets.dart';
 /// Works out take-home pay from hours, rate and overtime, with tax, NI,
 /// pension and student loan, then uses it as this week's or usual pay.
 class PayCalculatorScreen extends StatefulWidget {
-  const PayCalculatorScreen({super.key});
+  const PayCalculatorScreen({super.key, this.payday});
+
+  /// Work out pay for this particular payday. Null: the current one.
+  final DateTime? payday;
 
   @override
   State<PayCalculatorScreen> createState() => _PayCalculatorScreenState();
@@ -265,15 +268,17 @@ class _PayCalculatorScreenState extends State<PayCalculatorScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
               child: ChunkyButton(
-                label: "Use as this $word's pay",
+                label: widget.payday == null ? "Use as this $word's pay" : 'Use for ${formatDay(widget.payday!)}',
                 onPressed: r == null
                     ? null
                     : () {
                         final messenger = ScaffoldMessenger.of(context);
                         _remember(state);
-                        state.setPayForCurrentPeriod(r.takeHomePence);
+                        final payday = widget.payday ?? state.summary().period.start;
+                        state.setPayForPayday(payday, r.takeHomePence);
                         Navigator.of(context).pop();
-                        messenger.showSnackBar(SnackBar(content: Text("This $word's pay set to ${formatPence(r.takeHomePence)}")));
+                        messenger.showSnackBar(
+                            SnackBar(content: Text('Pay on ${formatDay(payday)} set to ${formatPence(r.takeHomePence)}')));
                       },
               ),
             ),
