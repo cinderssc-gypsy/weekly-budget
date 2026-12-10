@@ -1,0 +1,82 @@
+# Builds an installable Android APK in the cloud every time code is pushed,
+# then publishes it on the repo's Releases page so it can be downloaded
+# straight onto a phone.
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Code is uploaded from a phone as one zip (GitHub's mobile upload
+      # doesn't keep folders). Unpack it, save the files properly in the
+      # repo, and remove the zip. Works for every new zip uploaded.
+      - name: Unpack uploaded zip
+        run: |
+          if [ -f weekly-budget.zip ]; then
+            unzip -o weekly-budget.zip
+            git rm -q weekly-budget.zip
+            git config user.name "build-bot"
+            git config user.email "build-bot@users.noreply.github.com"
+            git add -A
+            git commit -m "Unpack uploaded code" || echo "nothing new"
+            git push
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project files
+        run: flutter create . --platforms android --project-name weekly_budget --org com.weeklybudget
+
+      - name: Set the app name and icon
+        run: |
+          sed -i 's/android:label="[^"]*"/android:label="Sunny Days"/' android/app/src/main/AndroidManifest.xml
+          if [ -d branding/android/res ]; then cp -r branding/android/res/. android/app/src/main/res/; fi
+
+      # The same test key every build, so a new APK installs as an update
+      # and keeps the app's data. Google Play will use a separate, private key.
+      - name: Use the fixed test signing key
+        run: |
+          mkdir -p ~/.android
+          cp ci/debug.keystore ~/.android/debug.keystore
+
+      - run: flutter pub get
+
+      - name: Check the code
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run the tests
+        run: flutter test
+
+      - name: Build the APK
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk weekly-budget.apk
+
+      - name: Publish the APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Sunny Days – build ${{ github.run_number }}
+          body: |
+            Test build from commit ${{ github.sha }}.
+            On your phone: tap **weekly-budget.apk** below to download, then open it to install.
+          files: weekly-budget.apk
+          make_latest: true
