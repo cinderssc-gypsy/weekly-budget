@@ -10,6 +10,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'pay_calculator_screen.dart';
+import '../savings.dart';
 
 /// This payday and the next eight, each with its own pay. Change any of them
 /// for overtime, short weeks or a new shift pattern.
@@ -109,7 +110,7 @@ class PaydaysScreen extends StatelessWidget {
     final len = profile.frequency.days;
     final weeks = len ~/ 7;
     final share = weeklyBillsPence(budgetBills(state.data)) * weeks;
-    final savings = profile.weeklySavingsPence * weeks;
+    final savings = weeklySavingsTotal(state.data) * weeks;
     final paydays = [for (var i = 0; i < 9; i++) addDays(period.start, i * len)];
 
     return Scaffold(

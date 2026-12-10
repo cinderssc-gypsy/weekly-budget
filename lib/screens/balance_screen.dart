@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'bill_pot_screen.dart';
 import 'bill_sheet.dart';
+import '../savings.dart';
 
 /// "What's in your bank right now?" – the budget then works from the real
 /// balance until payday, keeping back what belongs to bills.
@@ -39,7 +40,7 @@ class _BalanceScreenState extends State<BalanceScreen> {
     final period = current.period;
     final word = state.profile.frequency.periodWord;
     final weeks = period.lengthDays ~/ 7;
-    final savings = state.profile.weeklySavingsPence * weeks;
+    final savings = weeklySavingsTotal(state.data) * weeks;
     final balance = parsePence(_ctrl.text);
     final dueSoon = billsDueBefore(budgetBills(state.data), now, period.nextPayday);
     final dueSoonPence = dueSoon.fold<int>(0, (s, d) => s + d.bill.amountPence);

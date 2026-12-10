@@ -105,7 +105,7 @@ class SettingsScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   _row('Paid', '${p.frequency.label}, on ${weekdayLong(p.anchorPayday.weekday)}s'),
                   _row('Usual pay', formatPence(p.usualPayPence)),
-                  _row('Saving', '${formatPence(p.weeklySavingsPence)} a week'),
+                  _row('General savings', '${formatPence(p.weeklySavingsPence)} a week'),
                   const SizedBox(height: 12),
                   ChunkyButton(
                     label: 'Paydays',

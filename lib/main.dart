@@ -6,6 +6,7 @@ import 'screens/bills_screen.dart';
 import 'screens/debts_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/quick_add_screen.dart';
+import 'screens/savings_screen.dart';
 import 'screens/setup_screen.dart';
 import 'screens/year_screen.dart';
 import 'theme.dart';
@@ -57,8 +58,9 @@ class _HomeShellState extends State<HomeShell> {
         child: IndexedStack(
           index: _tab,
           children: [
-            HomeScreen(onShowBills: () => setState(() => _tab = 1)),
+            HomeScreen(onShowBills: () => setState(() => _tab = 1), onShowSavings: () => setState(() => _tab = 2)),
             const BillsScreen(),
+            const SavingsScreen(),
             const DebtsScreen(),
             const YearScreen(),
           ],
@@ -112,8 +114,9 @@ class _BottomBar extends StatelessWidget {
                   ),
                 ),
               ),
-              Expanded(child: _NavItem(icon: Icons.trending_down_rounded, label: 'Debts', selected: tab == 2, onTap: () => onTab(2))),
-              Expanded(child: _NavItem(icon: Icons.bar_chart_rounded, label: 'Year', selected: tab == 3, onTap: () => onTab(3))),
+              Expanded(child: _NavItem(icon: Icons.local_florist_rounded, label: 'Save', selected: tab == 2, onTap: () => onTab(2))),
+              Expanded(child: _NavItem(icon: Icons.trending_down_rounded, label: 'Debts', selected: tab == 3, onTap: () => onTab(3))),
+              Expanded(child: _NavItem(icon: Icons.bar_chart_rounded, label: 'Year', selected: tab == 4, onTap: () => onTab(4))),
             ],
           ),
         ),

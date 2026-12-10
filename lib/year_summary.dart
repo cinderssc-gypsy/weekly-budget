@@ -2,6 +2,7 @@
 
 import 'budget_engine.dart';
 import 'models.dart';
+import 'savings.dart';
 
 class MonthTotals {
   MonthTotals(this.year, this.month);
@@ -102,6 +103,6 @@ YearSummary yearSummary(AppData data, DateTime now, {bool taxYear = false}) {
     to: to,
     yearStart: yearStart,
     months: months,
-    savingsPence: paydays * weeks * profile.weeklySavingsPence,
+    savingsPence: paydays * weeks * weeklySavingsTotal(data),
   );
 }

@@ -364,6 +364,149 @@ class PayCalcSettings {
       );
 }
 
+enum DepositKind { feed, sweep, extra, withdraw }
+
+class PotDeposit {
+  const PotDeposit({required this.id, required this.pence, required this.date, required this.kind});
+  final String id;
+
+  /// Positive in, negative out (withdrawals).
+  final int pence;
+  final DateTime date;
+  final DepositKind kind;
+
+  Map<String, dynamic> toJson() => {'id': id, 'pence': pence, 'date': date.toIso8601String(), 'kind': kind.name};
+
+  factory PotDeposit.fromJson(Map<String, dynamic> j) => PotDeposit(
+        id: j['id'] as String,
+        pence: j['pence'] as int,
+        date: DateTime.parse(j['date'] as String),
+        kind: DepositKind.values.byName(j['kind'] as String),
+      );
+}
+
+/// A savings goal: shown as a sunflower that grows as it fills.
+class SavingsPot {
+  SavingsPot({
+    required this.id,
+    required this.name,
+    required this.weeklyPence,
+    this.targetPence = 0,
+    this.targetDate,
+    this.colorIndex = 0,
+    List<PotDeposit>? deposits,
+  }) : deposits = deposits ?? [];
+
+  final String id;
+  final String name;
+
+  /// Put in each week (fed on payday). 0 = only when you choose.
+  final int weeklyPence;
+
+  /// 0 = no target.
+  final int targetPence;
+  final DateTime? targetDate;
+  final int colorIndex;
+  final List<PotDeposit> deposits;
+
+  SavingsPot copyWith({String? name, int? weeklyPence, int? targetPence, DateTime? targetDate, bool clearDate = false, int? colorIndex}) =>
+      SavingsPot(
+        id: id,
+        name: name ?? this.name,
+        weeklyPence: weeklyPence ?? this.weeklyPence,
+        targetPence: targetPence ?? this.targetPence,
+        targetDate: clearDate ? null : (targetDate ?? this.targetDate),
+        colorIndex: colorIndex ?? this.colorIndex,
+        deposits: deposits,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'weeklyPence': weeklyPence,
+        'targetPence': targetPence,
+        'targetDate': targetDate?.toIso8601String(),
+        'colorIndex': colorIndex,
+        'deposits': deposits.map((d) => d.toJson()).toList(),
+      };
+
+  factory SavingsPot.fromJson(Map<String, dynamic> j) => SavingsPot(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        weeklyPence: j['weeklyPence'] as int? ?? 0,
+        targetPence: j['targetPence'] as int? ?? 0,
+        targetDate: j['targetDate'] == null ? null : DateTime.parse(j['targetDate'] as String),
+        colorIndex: j['colorIndex'] as int? ?? 0,
+        deposits: (j['deposits'] as List? ?? []).map((e) => PotDeposit.fromJson(e as Map<String, dynamic>)).toList(),
+      );
+}
+
+/// This week's chosen challenge.
+class ActiveChallenge {
+  const ActiveChallenge({required this.id, required this.periodKey, this.done = false});
+  final String id;
+  final String periodKey;
+  final bool done;
+
+  Map<String, dynamic> toJson() => {'id': id, 'periodKey': periodKey, 'done': done};
+  factory ActiveChallenge.fromJson(Map<String, dynamic> j) =>
+      ActiveChallenge(id: j['id'] as String, periodKey: j['periodKey'] as String, done: j['done'] as bool? ?? false);
+}
+
+/// Progress for the savings game. Period keys are the pay period's start date.
+class GameState {
+  GameState({
+    Set<String>? fedPeriods,
+    Set<String>? skippedPeriods,
+    Set<String>? sweptPeriods,
+    Map<String, int>? periodResults,
+    Map<String, String>? badges,
+    this.challenge,
+    this.challengesDone = 0,
+  })  : fedPeriods = fedPeriods ?? {},
+        skippedPeriods = skippedPeriods ?? {},
+        sweptPeriods = sweptPeriods ?? {},
+        periodResults = periodResults ?? {},
+        badges = badges ?? {};
+
+  /// Paydays where the pots were fed.
+  final Set<String> fedPeriods;
+
+  /// Paydays the user chose to skip feeding.
+  final Set<String> skippedPeriods;
+
+  /// Pay periods whose leftover has been swept (or declined).
+  final Set<String> sweptPeriods;
+
+  /// Money left (or over, if negative) at the end of each finished pay period.
+  final Map<String, int> periodResults;
+
+  /// Badge id → date earned (yyyy-mm-dd).
+  final Map<String, String> badges;
+  ActiveChallenge? challenge;
+  int challengesDone;
+
+  Map<String, dynamic> toJson() => {
+        'fedPeriods': fedPeriods.toList(),
+        'skippedPeriods': skippedPeriods.toList(),
+        'sweptPeriods': sweptPeriods.toList(),
+        'periodResults': periodResults,
+        'badges': badges,
+        'challenge': challenge?.toJson(),
+        'challengesDone': challengesDone,
+      };
+
+  factory GameState.fromJson(Map<String, dynamic> j) => GameState(
+        fedPeriods: (j['fedPeriods'] as List? ?? []).map((e) => e as String).toSet(),
+        skippedPeriods: (j['skippedPeriods'] as List? ?? []).map((e) => e as String).toSet(),
+        sweptPeriods: (j['sweptPeriods'] as List? ?? []).map((e) => e as String).toSet(),
+        periodResults: (j['periodResults'] as Map? ?? {}).map((k, v) => MapEntry(k as String, v as int)),
+        badges: (j['badges'] as Map? ?? {}).map((k, v) => MapEntry(k as String, v as String)),
+        challenge: j['challenge'] == null ? null : ActiveChallenge.fromJson(j['challenge'] as Map<String, dynamic>),
+        challengesDone: j['challengesDone'] as int? ?? 0,
+      );
+}
+
 class AppData {
   AppData({
     this.profile,
@@ -374,10 +517,14 @@ class AppData {
     List<Debt>? debts,
     this.payCalc = const PayCalcSettings(),
     this.startedAt,
+    List<SavingsPot>? pots,
+    GameState? game,
   })  : bills = bills ?? [],
         spends = spends ?? [],
         payOverrides = payOverrides ?? {},
-        debts = debts ?? [];
+        debts = debts ?? [],
+        pots = pots ?? [],
+        game = game ?? GameState();
 
   PayProfile? profile;
   BalanceCheck? balanceCheck;
@@ -388,6 +535,8 @@ class AppData {
 
   /// When the user started using the app (running totals count from here).
   DateTime? startedAt;
+  final List<SavingsPot> pots;
+  final GameState game;
 
   /// Pay actually received for a pay period, keyed by the period's start
   /// date (yyyy-mm-dd). Used when pay varies week to week.
@@ -403,6 +552,8 @@ class AppData {
         'debts': debts.map((d) => d.toJson()).toList(),
         'payCalc': payCalc.toJson(),
         'startedAt': startedAt?.toIso8601String(),
+        'pots': pots.map((p) => p.toJson()).toList(),
+        'game': game.toJson(),
       };
 
   factory AppData.fromJson(Map<String, dynamic> j) => AppData(
@@ -427,6 +578,8 @@ class AppData {
             ? const PayCalcSettings()
             : PayCalcSettings.fromJson(j['payCalc'] as Map<String, dynamic>),
         startedAt: j['startedAt'] == null ? null : DateTime.parse(j['startedAt'] as String),
+        pots: (j['pots'] as List? ?? []).map((e) => SavingsPot.fromJson(e as Map<String, dynamic>)).toList(),
+        game: j['game'] == null ? null : GameState.fromJson(j['game'] as Map<String, dynamic>),
       );
 }
 

@@ -3,6 +3,7 @@
 import 'bill_pot.dart';
 import 'debts.dart';
 import 'models.dart';
+import 'savings.dart';
 
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -281,7 +282,7 @@ BudgetSummary summarise(AppData data, DateTime now) {
     period: period,
     payPence: payForPeriod(data, period.start),
     billsSetAsidePence: billsPence,
-    savingsPence: profile.weeklySavingsPence * weeks,
+    savingsPence: weeklySavingsTotal(data) * weeks,
     spentPence: spent,
     spentTodayPence: spentToday,
     daysLeft: daysBetween(today, period.nextPayday),

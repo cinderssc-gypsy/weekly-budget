@@ -6,7 +6,9 @@ import '../app_state.dart';
 import '../budget_engine.dart';
 import '../debts.dart';
 import '../format.dart';
+import '../garden.dart';
 import '../models.dart';
+import '../savings.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'afford_screen.dart';
@@ -29,8 +31,9 @@ const categoryIcons = <String, IconData>{
 IconData categoryIcon(String c) => categoryIcons[c] ?? Icons.category_rounded;
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.onShowBills});
+  const HomeScreen({super.key, required this.onShowBills, required this.onShowSavings});
   final VoidCallback onShowBills;
+  final VoidCallback onShowSavings;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +45,9 @@ class HomeScreen extends StatelessWidget {
     final dueBills = billsDueBefore(budgetBills(state.data), now, s.period.nextPayday);
     final fifth = nextFifthPayday(profile, now);
     final spends = state.spendsThisPeriod();
+    final feedTotal = state.feedNow.values.fold<int>(0, (a, v) => a + v);
+    final needsFeeding = state.data.pots.isNotEmpty && feedTotal > 0 && !state.potsFedThisPeriod;
+    final sweep = sweepWaiting(state.data, now);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
@@ -66,6 +72,32 @@ class HomeScreen extends StatelessWidget {
             ),
           ],
         ),
+        if (needsFeeding || sweep != null) ...[
+          const SizedBox(height: 12),
+          ChunkyCard(
+            color: AppColors.yellow,
+            radius: 18,
+            shadow: 3,
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            onTap: onShowSavings,
+            semanticLabel: 'Go to savings',
+            child: Row(
+              children: [
+                const Sunflower(progress: 0.6, size: 34),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    needsFeeding
+                        ? 'Payday! Time to feed your pots (${formatPence(feedTotal)})'
+                        : 'You had ${formatPence(sweep!)} left last $word. Sweep it into a pot?',
+                    style: body(15, weight: FontWeight.w800),
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: AppColors.ink),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         _SafeToSpendCard(summary: s, periodWord: word),
         const SizedBox(height: 18),
