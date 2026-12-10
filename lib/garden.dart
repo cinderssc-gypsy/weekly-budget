@@ -40,7 +40,7 @@ class _SunflowerPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
+    final w = size.width;
     final s = w / 100; // drawn on a 100 × 125 grid
     final ink = Paint()
       ..color = AppColors.ink
