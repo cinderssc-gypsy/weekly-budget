@@ -33,7 +33,7 @@ void main() {
       expect(weeklyAmountPence(bills[5]), 336); // £174.50 -> £3.36
     });
     test('total matches the mockup', () {
-      expect(weeklyBillsPence(bills), 24360); // £243.60
+      expect(weeklyBillsPence(bills), 24361); // £243.61 (each share rounded up)
     });
   });
 
@@ -71,11 +71,11 @@ void main() {
 
     test('matches the mockup numbers', () {
       final s = summarise(data, today);
-      expect(s.spendablePence, 17640); // 450 - 243.60 - 30
+      expect(s.spendablePence, 17639); // 450 - 243.61 - 30
       expect(s.spentPence, 6115);
-      expect(s.leftPence, 11525); // £115.25
+      expect(s.leftPence, 11524); // £115.24
       expect(s.daysLeft, 3);
-      expect(s.safeTodayPence, 3841); // £115.25 / 3, rounded down
+      expect(s.safeTodayPence, 3841); // £115.24 / 3, rounded down
       expect(s.status, BudgetStatus.good);
     });
 
@@ -114,10 +114,10 @@ void main() {
       expect(of('Netflix'), 1099);
       // Rent £800 on 1 Jan: 3 paydays (18, 25 Dec, 1 Jan) cover 3 × £184.62.
       expect(of('Rent'), 24614);
-      expect(of('Council tax'), 3693);
+      expect(of('Council tax'), 3690);
       expect(of('Energy'), 2769); // 5 Jan: same 3 paydays
       expect(of('TV licence'), 12410); // 1 Apr: 15 paydays × £3.36
-      expect(r.fold<int>(0, (s, x) => s + x.pence), 46585);
+      expect(r.fold<int>(0, (s, x) => s + x.pence), 46582);
     });
 
     test('works from the balance, ignoring spending before the check', () {
@@ -132,10 +132,12 @@ void main() {
       );
       final s = summarise(d, today);
       expect(s.fromBalance, isTrue);
-      expect(s.spendablePence, 50415); // 1000 - 465.85 kept - 30 savings
+      // Needed for bills is the whole-year bill pot (£594.31), not just the next due dates.
+      expect(s.billsSetAsidePence, 59431);
+      expect(s.spendablePence, 37569); // 1000 - 594.31 - 30 savings
       expect(s.spentPence, 1000);
-      expect(s.leftPence, 49415);
-      expect(s.safeTodayPence, 15805);
+      expect(s.leftPence, 36569);
+      expect(s.safeTodayPence, 11523);
     });
 
     test('a check from last pay period is ignored', () {
@@ -174,7 +176,7 @@ void main() {
       final r = checkAfford(s, 2499);
       expect(r.verdict, AffordVerdict.yes);
       expect(r.leftTodayPence, 1342);
-      expect(r.leftPeriodPence, 9026);
+      expect(r.leftPeriodPence, 9025);
     });
     test('tight', () => expect(checkAfford(s, 6000).verdict, AffordVerdict.tight));
     test('not now', () => expect(checkAfford(s, 20000).verdict, AffordVerdict.notNow));

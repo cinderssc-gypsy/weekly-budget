@@ -5,10 +5,8 @@ import '../app_state.dart';
 import '../budget_engine.dart';
 import '../debts.dart';
 import '../format.dart';
-import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'bill_sheet.dart';
 
 /// A month calendar showing paydays (mint) and bills (coloured dots).
 /// Tap a day to see what's on it.
@@ -47,12 +45,20 @@ class _BillCalendarState extends State<BillCalendar> {
     final today = dateOnly(DateTime.now());
 
     final paydays = paydaysInMonth(profile, y, m).map((d) => d.day).toSet();
-    final billsByDay = <int, List<Bill>>{};
-    var monthTotal = 0;
-    for (final b in budgetBills(state.data)) {
+    final byDay = <int, List<_Entry>>{};
+    var billTotal = 0, debtTotal = 0;
+    for (final b in state.data.bills) {
       for (final d in billDatesInMonth(b, y, m)) {
-        billsByDay.putIfAbsent(d.day, () => []).add(b);
-        monthTotal += b.amountPence;
+        byDay.putIfAbsent(d.day, () => []).add(_Entry(false, b.name, b.amountPence));
+        billTotal += b.amountPence;
+      }
+    }
+    for (final debt in state.data.debts) {
+      final b = debtAsBill(debt);
+      if (b == null) continue;
+      for (final d in billDatesInMonth(b, y, m)) {
+        byDay.putIfAbsent(d.day, () => []).add(_Entry(true, debt.name, b.amountPence));
+        debtTotal += b.amountPence;
       }
     }
 
@@ -60,7 +66,7 @@ class _BillCalendarState extends State<BillCalendar> {
     final days = daysInMonth(y, m);
     final cells = leading + days;
     final rows = (cells / 7).ceil();
-    final selectedBills = _selected.month == m ? (billsByDay[_selected.day] ?? <Bill>[]) : <Bill>[];
+    final selectedItems = _selected.month == m ? (byDay[_selected.day] ?? <_Entry>[]) : <_Entry>[];
     final selectedIsPayday = _selected.month == m && paydays.contains(_selected.day);
 
     return ChunkyCard(
@@ -81,7 +87,10 @@ class _BillCalendarState extends State<BillCalendar> {
                 child: Column(
                   children: [
                     Text('${monthLong(m)} $y', style: display(20, weight: FontWeight.w600)),
-                    Text('${formatPence(monthTotal)} of bills · ${paydays.length} paydays',
+                    Text(
+                        '${formatPence(billTotal)} bills'
+                        '${debtTotal > 0 ? ' · ${formatPence(debtTotal)} debts' : ''}'
+                        ' · ${paydays.length} paydays',
                         style: body(13, color: AppColors.quiet, weight: FontWeight.w700)),
                   ],
                 ),
@@ -110,64 +119,48 @@ class _BillCalendarState extends State<BillCalendar> {
             Row(
               children: [
                 for (var c = 0; c < 7; c++)
-                  Expanded(child: _cell(r * 7 + c - leading + 1, days, paydays, billsByDay, today)),
+                  Expanded(child: _cell(r * 7 + c - leading + 1, days, paydays, byDay, today)),
               ],
             ),
           const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _legendDot(AppColors.mint, 'Payday'),
-              const SizedBox(width: 16),
-              _legendDot(AppColors.pink, 'Bill'),
+              _legend(AppColors.mint, 'Payday', big: true),
+              const SizedBox(width: 14),
+              _legend(AppColors.pink, 'Bill'),
+              const SizedBox(width: 14),
+              _legend(AppColors.sky, 'Debt payment', square: true),
             ],
           ),
           const Divider(color: AppColors.ink, thickness: 1.5, height: 24),
           Text(formatDay(_selected), style: body(15, weight: FontWeight.w800)),
           const SizedBox(height: 6),
           if (selectedIsPayday)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                children: [
-                  const IconBadge(icon: Icons.payments_rounded, color: AppColors.mint, size: 32),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text('Payday!', style: body(15))),
-                  Text(formatPence(profile.usualPayPence), style: display(16, weight: FontWeight.w600)),
-                ],
-              ),
-            ),
-          for (final b in selectedBills)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                children: [
-                  IconBadge(icon: billIcon(b), color: billColour(b), size: 32),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(b.name, style: body(15))),
-                  Text(formatPence(b.amountPence), style: display(16, weight: FontWeight.w600)),
-                ],
-              ),
-            ),
-          if (!selectedIsPayday && selectedBills.isEmpty)
+            _detail(AppColors.mint, Icons.payments_rounded, 'Payday', 'Payday', formatPence(profile.usualPayPence)),
+          for (final e in selectedItems)
+            e.debt
+                ? _detail(AppColors.sky, Icons.trending_down_rounded, e.name, 'Debt payment', formatPence(e.pence))
+                : _detail(AppColors.pink, Icons.receipt_long_rounded, e.name, 'Bill', formatPence(e.pence)),
+          if (!selectedIsPayday && selectedItems.isEmpty)
             Text('Nothing on this day.', style: body(14, color: AppColors.quiet, weight: FontWeight.w600)),
         ],
       ),
     );
   }
 
-  Widget _cell(int day, int days, Set<int> paydays, Map<int, List<Bill>> billsByDay, DateTime today) {
+  Widget _cell(int day, int days, Set<int> paydays, Map<int, List<_Entry>> byDay, DateTime today) {
     if (day < 1 || day > days) return const SizedBox(height: 46);
     final date = DateTime(_month.year, _month.month, day);
     final isPayday = paydays.contains(day);
     final isToday = date == today;
     final isSelected = date == _selected;
-    final dayBills = billsByDay[day] ?? const <Bill>[];
+    final items = byDay[day] ?? const <_Entry>[];
 
     final label = StringBuffer(formatDay(date));
     if (isPayday) label.write(', payday');
-    for (final b in dayBills) {
-      label.write(', ${b.name} ${formatPence(b.amountPence)}');
+    for (final e in items) {
+      label.write(', ${e.debt ? 'debt payment' : 'bill'} ${e.name} ${formatPence(e.pence)}');
     }
 
     return Semantics(
@@ -190,27 +183,28 @@ class _BillCalendarState extends State<BillCalendar> {
                 decoration: BoxDecoration(
                   color: isPayday ? AppColors.mint : (isSelected ? AppColors.lilac : null),
                   shape: BoxShape.circle,
-                  border: isSelected || isToday
-                      ? Border.all(color: isSelected ? AppColors.purple : AppColors.ink, width: isSelected ? 2.5 : 1.5)
-                      : null,
+                  border: isSelected
+                      ? Border.all(color: AppColors.purple, width: 2.5)
+                      : (isPayday || isToday ? Border.all(color: AppColors.ink, width: 1.5) : null),
                 ),
                 child: Text('$day', style: body(13, weight: isPayday || isToday ? FontWeight.w800 : FontWeight.w600)),
               ),
               const SizedBox(height: 3),
               SizedBox(
-                height: 6,
+                height: 7,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    for (final b in dayBills.take(3))
+                    for (final e in items.take(4))
                       Container(
-                        width: 6,
-                        height: 6,
+                        width: 7,
+                        height: 7,
                         margin: const EdgeInsets.symmetric(horizontal: 1),
                         decoration: BoxDecoration(
-                          color: billColour(b),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.ink, width: 0.8),
+                          color: e.debt ? AppColors.sky : AppColors.pink,
+                          shape: e.debt ? BoxShape.rectangle : BoxShape.circle,
+                          borderRadius: e.debt ? BorderRadius.circular(1.5) : null,
+                          border: Border.all(color: AppColors.ink, width: 0.9),
                         ),
                       ),
                   ],
@@ -223,20 +217,48 @@ class _BillCalendarState extends State<BillCalendar> {
     );
   }
 
-  Widget _legendDot(Color colour, String label) => Row(
+  Widget _legend(Color colour, String label, {bool square = false, bool big = false}) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 12,
-            height: 12,
+            width: big ? 14 : 11,
+            height: big ? 14 : 11,
             decoration: BoxDecoration(
               color: colour,
-              shape: BoxShape.circle,
+              shape: square ? BoxShape.rectangle : BoxShape.circle,
+              borderRadius: square ? BorderRadius.circular(2) : null,
               border: Border.all(color: AppColors.ink, width: 1.2),
             ),
           ),
-          const SizedBox(width: 6),
-          Text(label, style: body(13, color: AppColors.quiet)),
+          const SizedBox(width: 5),
+          Text(label, style: body(12, color: AppColors.quiet)),
         ],
       );
+
+  Widget _detail(Color colour, IconData icon, String name, String tag, String amount) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(
+          children: [
+            IconBadge(icon: icon, color: colour, size: 32),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: body(15)),
+                  Text(tag, style: body(12, color: AppColors.quiet, weight: FontWeight.w700)),
+                ],
+              ),
+            ),
+            Text(amount, style: display(16, weight: FontWeight.w600)),
+          ],
+        ),
+      );
+}
+
+class _Entry {
+  const _Entry(this.debt, this.name, this.pence);
+  final bool debt;
+  final String name;
+  final int pence;
 }

@@ -3,12 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
+import '../bill_pot.dart';
 import '../budget_engine.dart';
 import '../debts.dart';
 import '../format.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'bill_pot_screen.dart';
 import 'bill_sheet.dart';
 
 /// "What's in your bank right now?" – the budget then works from the real
@@ -39,8 +41,10 @@ class _BalanceScreenState extends State<BalanceScreen> {
     final weeks = period.lengthDays ~/ 7;
     final savings = state.profile.weeklySavingsPence * weeks;
     final balance = parsePence(_ctrl.text);
-    final reserves = billReserves(budgetBills(state.data), now, period.nextPayday, state.profile.frequency.days);
-    final kept = reserves.fold<int>(0, (s, r) => s + r.pence);
+    final dueSoon = billsDueBefore(budgetBills(state.data), now, period.nextPayday);
+    final dueSoonPence = dueSoon.fold<int>(0, (s, d) => s + d.bill.amountPence);
+    final kept = requiredBillPot(state.data, now);
+    final buffer = kept - dueSoonPence;
     final daysLeft = daysBetween(now, period.nextPayday);
 
     return Scaffold(
@@ -106,42 +110,74 @@ class _BalanceScreenState extends State<BalanceScreen> {
                   SectionHeader('Needed for bills · ${formatPence(kept)}'),
                   const SizedBox(height: 4),
                   Text(
-                    'Bills due before payday need the full amount. For later bills, the paydays before the due date each cover part, so this is only the part they can\'t.',
+                    'All your bills and debt payments are treated as one pot and checked day by day for the next year. '
+                    'This is the least the pot needs now so every one is paid on its date, with each payday putting in its share.',
                     style: body(13, color: AppColors.quiet, weight: FontWeight.w600, height: 1.4),
                   ),
                   const SizedBox(height: 10),
-                  if (reserves.isEmpty)
-                    Text('No bills added yet.', style: body(15, color: AppColors.quiet))
-                  else
-                    for (final r in reserves) ...[
-                      ChunkyCard(
-                        radius: 16,
-                        shadow: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                        child: Row(
-                          children: [
-                            IconBadge(icon: billIcon(r.bill), color: billColour(r.bill), size: 36),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(r.bill.name, style: body(15, weight: FontWeight.w800)),
-                                  Text(
-                                    r.dueBeforePayday
-                                        ? 'Due ${formatDay(r.due)} · all of it'
-                                        : '${formatPence(r.bill.amountPence)} on ${formatDay(r.due)}. ${r.paydays} ${r.paydays == 1 ? 'payday covers' : 'paydays cover'} ${formatPence(r.coveredPence)}',
-                                    style: body(13, color: AppColors.quiet, weight: FontWeight.w600),
-                                  ),
-                                ],
-                              ),
+                  for (final d in dueSoon) ...[
+                    ChunkyCard(
+                      radius: 16,
+                      shadow: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                      child: Row(
+                        children: [
+                          IconBadge(icon: billIcon(d.bill), color: billColour(d.bill), size: 36),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(d.bill.name, style: body(15, weight: FontWeight.w800)),
+                                Text('Due ${formatDay(d.date)}, before payday',
+                                    style: body(13, color: AppColors.quiet, weight: FontWeight.w600)),
+                              ],
                             ),
-                            Text(formatPence(r.pence), style: display(17, weight: FontWeight.w600)),
-                          ],
-                        ),
+                          ),
+                          Text(formatPence(d.bill.amountPence), style: display(17, weight: FontWeight.w600)),
+                        ],
                       ),
-                      const SizedBox(height: 8),
-                    ],
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (buffer > 0) ...[
+                    ChunkyCard(
+                      radius: 16,
+                      shadow: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                      child: Row(
+                        children: [
+                          const IconBadge(icon: Icons.shield_rounded, color: AppColors.lilac, size: 36),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Buffer for later bills', style: body(15, weight: FontWeight.w800)),
+                                Text('Some months have fewer paydays than others. This tops up the pot for those.',
+                                    style: body(13, color: AppColors.quiet, weight: FontWeight.w600)),
+                              ],
+                            ),
+                          ),
+                          Text(formatPence(buffer), style: display(17, weight: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (kept == 0)
+                    Text('Your paydays cover every bill on time. Nothing needs keeping back.',
+                        style: body(15, color: AppColors.quiet)),
+                  const SizedBox(height: 4),
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => BillPotScreen(startPence: balance == null ? null : balance - savings)),
+                      ),
+                      icon: const Icon(Icons.event_available_rounded, color: AppColors.purple),
+                      label: Text('See every bill being paid', style: body(15, color: AppColors.purple, weight: FontWeight.w800)),
+                    ),
+                  ),
                   if (current.fromBalance) ...[
                     const SizedBox(height: 10),
                     Center(

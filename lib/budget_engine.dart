@@ -1,5 +1,6 @@
 // The budget maths. Pure functions only – no Flutter – so it is easy to test.
 
+import 'bill_pot.dart';
 import 'debts.dart';
 import 'models.dart';
 
@@ -44,10 +45,11 @@ PayPeriod periodFor(PayProfile profile, DateTime today) {
 }
 
 /// A bill's fair share of each week: monthly × 12 ÷ 52, yearly ÷ 52.
+/// Rounded up to the next penny so a year of shares always covers the bill.
 int weeklyAmountPence(Bill bill) => switch (bill.frequency) {
       BillFrequency.weekly => bill.amountPence,
-      BillFrequency.monthly => (bill.amountPence * 12 / 52).round(),
-      BillFrequency.yearly => (bill.amountPence / 52).round(),
+      BillFrequency.monthly => (bill.amountPence * 12 / 52).ceil(),
+      BillFrequency.yearly => (bill.amountPence / 52).ceil(),
     };
 
 int weeklyBillsPence(List<Bill> bills) =>
@@ -273,7 +275,7 @@ BudgetSummary summarise(AppData data, DateTime now) {
 
   final billsPence = balance == null
       ? weeklyBillsPence(budgetBills(data)) * weeks
-      : billReserves(budgetBills(data), balance.at, period.nextPayday, profile.frequency.days).fold<int>(0, (sum, r) => sum + r.pence);
+      : requiredBillPot(data, balance.at);
 
   return BudgetSummary(
     period: period,

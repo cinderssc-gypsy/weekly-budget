@@ -9,6 +9,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'bill_calendar.dart';
+import 'bill_pot_screen.dart';
 import 'bill_sheet.dart';
 
 class BillsScreen extends StatelessWidget {
@@ -95,6 +96,23 @@ class BillsScreen extends StatelessWidget {
                   ],
                 ),
               ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        ChunkyCard(
+          color: AppColors.mint,
+          radius: 18,
+          shadow: 3,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BillPotScreen())),
+          semanticLabel: 'Check every bill gets paid on time',
+          child: Row(
+            children: [
+              const Icon(Icons.event_available_rounded, color: AppColors.ink),
+              const SizedBox(width: 10),
+              Expanded(child: Text('Check every bill gets paid on time', style: body(15, weight: FontWeight.w800))),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.ink),
             ],
           ),
         ),
